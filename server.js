@@ -1,5 +1,5 @@
 const dns = require('dns');
-dns.setDefaultResultOrder('ipv4first'); // Ép dùng IPv4 để sửa lỗi AggregateError trên Render
+dns.setDefaultResultOrder('ipv4first');
 
 const express = require('express');
 const TelegramBot = require('node-telegram-bot-api');
@@ -45,7 +45,7 @@ bot.on('message', async (msg) => {
   try {
     if (!chatSessions.has(chatId)) {
       const session = ai.chats.create({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         config: { systemInstruction: SYSTEM_INSTRUCTION }
       });
       chatSessions.set(chatId, session);
