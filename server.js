@@ -1,3 +1,6 @@
+const dns = require('dns');
+dns.setDefaultResultOrder('ipv4first'); // Ép dùng IPv4 để sửa lỗi AggregateError trên Render
+
 const express = require('express');
 const TelegramBot = require('node-telegram-bot-api');
 const { GoogleGenAI } = require('@google/genai');
@@ -6,11 +9,15 @@ const app = express();
 app.get('/', (req, res) => res.send('Binmodz Bot dang hoat dong!'));
 app.listen(process.env.PORT || 3000);
 
-// Lấy mã từ biến môi trường của Render
 const teleToken = process.env.TELEGRAM_BOT_TOKEN;
 const geminiApiKey = process.env.GEMINI_API_KEY;
 
-const bot = new TelegramBot(teleToken, { polling: true });
+const bot = new TelegramBot(teleToken, {
+  polling: {
+    params: { timeout: 10 }
+  }
+});
+
 const ai = new GoogleGenAI({ apiKey: geminiApiKey });
 const chatSessions = new Map();
 
@@ -47,7 +54,8 @@ bot.on('message', async (msg) => {
     const result = await chatSessions.get(chatId).sendMessage({ message: text });
     bot.sendMessage(chatId, result.text);
   } catch (error) {
-    bot.sendMessage(chatId, 'Đang quá tải hoặc lỗi kết nối, bạn thử gửi lại nhé!');
+    console.error('Loi AI:', error);
+    bot.sendMessage(chatId, `⚠️ Lỗi AI: ${error.message || 'Không kết nối được Gemini'}`);
   }
 });
 
