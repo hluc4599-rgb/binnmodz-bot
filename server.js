@@ -24,21 +24,28 @@ const chatSessions = new Map();
 const SYSTEM_INSTRUCTION = `
 Bạn là trợ lý ảo giải bài tập và trả lời mọi câu hỏi vạn năng.
 Luôn giải thích rõ ràng, chi tiết từng bước, làm nổi bật đáp án cuối cùng.
+QUY TẮC ĐỊNH DẠNG BẮT BUỘC: Tuyệt đối KHÔNG sử dụng định dạng Markdown, không dùng dấu sao (*), không dùng dấu thăng (#) để trang trí văn bản. Chỉ trình bày bằng chữ thuần túy, dùng dấu gạch ngang (-) hoặc số thứ tự (1., 2., 3.) để liệt kê ý.
 Nếu người dùng gửi hình ảnh hoặc tài liệu (PDF, văn bản, mã nguồn...), hãy đọc kỹ toàn bộ nội dung bên trong và giải chi tiết hoặc trả lời theo yêu cầu.
 `;
 
-// Hàm hỗ trợ chia nhỏ tin nhắn nếu câu trả lời quá dài (> 4000 ký tự) để tránh lỗi Telegram
+// Hàm dọn sạch ký tự Markdown (*, #) và chia nhỏ tin nhắn dài (> 4000 ký tự)
 async function sendLongMessage(chatId, text) {
+  const cleanText = text
+    .replace(/\*\*/g, '')       // Xóa cặp dấu **in đậm**
+    .replace(/^\s*\*\s+/gm, '- ') // Đổi dấu * đầu dòng thành dấu gạch ngang -
+    .replace(/\*/g, '')         // Xóa mọi dấu * còn sót lại
+    .replace(/^#+\s*/gm, '');   // Xóa dấu # tiêu đề nếu có
+
   const maxLength = 4000;
-  for (let i = 0; i < text.length; i += maxLength) {
-    await bot.sendMessage(chatId, text.slice(i, i + maxLength));
+  for (let i = 0; i < cleanText.length; i += maxLength) {
+    await bot.sendMessage(chatId, cleanText.slice(i, i + maxLength));
   }
 }
 
 bot.onText(/\/start/, (msg) => {
   bot.sendMessage(
     msg.chat.id,
-    'Chào bạn! Bạn có thể gửi:\n• Câu hỏi hoặc đề bài bằng chữ\n• Ảnh chụp đề bài tập\n• File tài liệu (PDF, TXT, CSV, code...)\n\nTôi sẽ đọc và giải đáp chi tiết ngay!'
+    'Chào bạn! Bạn có thể gửi:\n- Câu hỏi hoặc đề bài bằng chữ\n- Ảnh chụp đề bài tập\n- File tài liệu (PDF, TXT, CSV, code...)\n\nTôi sẽ đọc và giải đáp chi tiết ngay!'
   );
 });
 
@@ -54,7 +61,6 @@ bot.on('message', async (msg) => {
   const document = msg.document;
   const caption = msg.caption;
 
-  // Bỏ qua lệnh hệ thống hoặc tin nhắn không có chữ, ảnh hay file
   if ((text && text.startsWith('/')) || (!text && !photo && !document)) return;
 
   bot.sendChatAction(chatId, 'typing');
@@ -72,7 +78,6 @@ bot.on('message', async (msg) => {
     let messagePayload;
 
     if (photo && photo.length > 0) {
-      // 1. Xử lý khi gửi hình ảnh
       const fileId = photo[photo.length - 1].file_id;
       const fileLink = await bot.getFileLink(fileId);
       const res = await fetch(fileLink);
@@ -85,7 +90,6 @@ bot.on('message', async (msg) => {
       ];
 
     } else if (document) {
-      // 2. Xử lý khi gửi file (PDF, ảnh gửi dạng file gốc, TXT, code...)
       if (document.file_size > 15 * 1024 * 1024) {
         return bot.sendMessage(chatId, '⚠️ File quá lớn (tối đa 15MB). Bạn hãy nén nhỏ hoặc tách bớt trang rồi gửi lại nhé!');
       }
@@ -102,7 +106,6 @@ bot.on('message', async (msg) => {
       ];
 
     } else {
-      // 3. Xử lý tin nhắn văn bản thông thường
       messagePayload = text;
     }
 
